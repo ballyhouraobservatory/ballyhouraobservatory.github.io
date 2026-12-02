@@ -860,7 +860,22 @@
         }
 
         const ageSeconds = Math.max(0, Math.floor((Date.now() - latestActionTimestamp) / 1000));
-        $("#latest-action").text(ageSeconds + " second" + (ageSeconds === 1 ? "" : "s") + " ago:  " + latestActionText);
+        const latestAction = $("#latest-action");
+        if (ageSeconds > 3600) {
+          latestAction.hide();
+          return;
+        }
+
+        let age;
+        if (ageSeconds > 60) {
+          const ageMinutes = Math.floor(ageSeconds / 60);
+          age = ageMinutes + " minute" + (ageMinutes === 1 ? "" : "s");
+        } else {
+          age = ageSeconds + " second" + (ageSeconds === 1 ? "" : "s");
+        }
+        latestAction
+          .text(age + " ago:  " + latestActionText)
+          .show();
       }
 
       function update_weather_age() {

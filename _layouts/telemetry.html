@@ -33,6 +33,13 @@
         font-weight: 500;
       }
 
+      .latest-action {
+        margin: 8px 0 0;
+        color: #131314;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
       /* Grid Layouts */
       .dashboard-grid-1 {
         display: grid;
@@ -635,6 +642,7 @@
             CCD Camera <span id="ccdcamera">--</span>,
             Telescope <span id="radec">--</span>
           </p>
+          <p class="latest-action" id="latest-action" aria-live="polite">Loading latest observatory action...</p>
         </div>
 
         <!-- Status Cards Row -->
@@ -840,6 +848,20 @@
     {% include analytics.html %}
     <script>
       let weatherTimestamp = NaN;
+      let latestActionTimestamp = NaN;
+      let latestActionText = "";
+
+      function update_latest_action_age() {
+        if (!latestActionText) return;
+
+        if (!Number.isFinite(latestActionTimestamp)) {
+          $("#latest-action").text("Unknown time ago:  " + latestActionText);
+          return;
+        }
+
+        const ageSeconds = Math.max(0, Math.floor((Date.now() - latestActionTimestamp) / 1000));
+        $("#latest-action").text(ageSeconds + " second" + (ageSeconds === 1 ? "" : "s") + " ago:  " + latestActionText);
+      }
 
       function update_weather_age() {
         if (!Number.isFinite(weatherTimestamp)) {
@@ -982,12 +1004,32 @@
           dataType: 'text',
           success: function(data) {
             $("#log-text").text(data);
+            const latestLine = data.split(/\r?\n/).find(function(line) {
+              return line.trim().length > 0;
+            });
+            if (latestLine) {
+              const match = latestLine.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+(.+)$/);
+              latestActionTimestamp = NaN;
+              if (match) {
+                latestActionText = match[2];
+                const timestampValue = /[zZ]|[+-]\d{2}:?\d{2}$/.test(match[1]) ? match[1] : match[1] + "Z";
+                latestActionTimestamp = Date.parse(timestampValue);
+              } else {
+                latestActionText = latestLine;
+              }
+              update_latest_action_age();
+            } else {
+              latestActionText = "";
+              $("#latest-action").text("No recent observatory action available.");
+            }
             // Auto-scroll to top to show newest entries
             let logElement = document.getElementById('log-text');
             logElement.scrollTop = 0;
           },
           error: function() {
             $("#log-text").text('Unable to load scheduler log');
+            latestActionText = "";
+            $("#latest-action").text('Unable to load latest observatory action.');
           }
         });
       }
@@ -1054,6 +1096,7 @@
         update_last_updated();
         update_weather_age();
         setInterval(update_weather_age, 1000);
+        setInterval(update_latest_action_age, 1000);
         $("#obscam, #allsky").on("click", function() {
           imageLightboxTrigger = this;
           $("#image-lightbox-content").attr({
